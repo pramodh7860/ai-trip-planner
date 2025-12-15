@@ -2,11 +2,81 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-const genAI = new GoogleGenerativeAI(apiKey);
 
-const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
-});
+if (!apiKey) {
+  console.error('VITE_GEMINI_API_KEY is not set in environment variables');
+} else {
+  console.log('Gemini API Key loaded:', apiKey.substring(0, 10) + '...');
+}
+
+const genAI = new GoogleGenerativeAI(apiKey || '');
+
+// Function to list available models and find a working one
+export const listAvailableModels = async () => {
+  try {
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    // Try v1beta first
+    let response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+    );
+    if (!response.ok) {
+      // Try v1 if v1beta fails
+      console.log('v1beta failed, trying v1...');
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1/models?key=${apiKey}`
+      );
+    }
+    if (response.ok) {
+      const data = await response.json();
+      if (data.models && data.models.length > 0) {
+        // Find models that support generateContent
+        const generateContentModels = data.models.filter(m => 
+          m.supportedGenerationMethods && 
+          m.supportedGenerationMethods.includes('generateContent')
+        );
+        
+        if (generateContentModels.length > 0) {
+          const workingModel = generateContentModels[0];
+          // Extract just the model name (remove the full path)
+          const modelName = workingModel.name.split('/').pop();
+          return { modelName, models: data.models };
+        }
+      }
+      return data;
+    } else {
+      const errorText = await response.text();
+      console.error('Failed to list models:', response.status, response.statusText, errorText);
+      return null;
+    }
+  } catch (error) {
+    console.error('Error listing models:', error);
+    return null;
+  }
+};
+
+// Store the current model name
+let currentModelName = "gemini-pro";
+
+// Function to get the current model instance
+const getModel = () => {
+  return genAI.getGenerativeModel({
+    model: currentModelName,
+  });
+};
+
+// Function to update the model based on available models
+export const updateModelFromAvailable = async () => {
+  const modelsData = await listAvailableModels();
+  if (modelsData && modelsData.modelName) {
+    try {
+      currentModelName = modelsData.modelName;
+      return currentModelName;
+    } catch (error) {
+      console.error('Error updating model:', error);
+    }
+  }
+  return null;
+};
 
 const generationConfig = {
   temperature: 1,
@@ -17,7 +87,23 @@ const generationConfig = {
 };
 
 
-  export const chatSession = model.startChat({
+// Use generateContent directly instead of startChat for more reliable results
+export const generateTripPlan = async (prompt) => {
+  try {
+    const model = getModel();
+    const result = await model.generateContent(prompt);
+    return result.response.text();
+  } catch (error) {
+    console.error('Error generating content:', error);
+    throw error;
+  }
+};
+
+// Keep chatSession for backward compatibility but with empty history
+// Note: chatSession needs to be recreated when model changes
+export const getChatSession = () => {
+  const model = getModel();
+  return model.startChat({
     generationConfig,
     history: [
       {
@@ -34,3 +120,7 @@ const generationConfig = {
       },
     ],
   });
+};
+
+// For backward compatibility, create a default chatSession
+export const chatSession = getChatSession();

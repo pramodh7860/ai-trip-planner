@@ -4,40 +4,68 @@ import './index.css';
 import App from './App.jsx';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import CreateTrip from './create-trip';
-import Header from './components/custom/Header';
-import { Toaster } from './components/ui/toaster';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import Viewtrip from './View-trip/[trip-id]';
 import Mytrip from './my-trip';
-import Footer16 from './components/custom/Footer';
-import Footer from './components/custom/Footer';
+import Layout from './components/Layout';
+import Login from './auth/Login';
+import Signup from './auth/Signup';
+import AccountSettings from './account';
+import Destinations from './destinations';
 
 const router = createBrowserRouter([
   {
-    path: '/',
-    element: <App />,
+    element: <Layout />,
+    children: [
+      {
+        path: '/',
+        element: <App />,
+      },
+      {
+        path: '/create-trip',
+        element: <CreateTrip />,
+      },
+      {
+        path: '/view-trip/:tripId',
+        element: <Viewtrip />,
+      },
+      {
+        path: '/my-trip',
+        element: <Mytrip />,
+      },
+      {
+        path: '/account',
+        element: <AccountSettings />,
+      },
+      {
+        path: '/destinations',
+        element: <Destinations />,
+      },
+    ],
   },
   {
-    path: '/create-trip',
-    element: <CreateTrip />,
+    path: '/auth/login',
+    element: <Login />,
   },
   {
-    path: '/view-trip/:tripId', // Corrected the typo here
-    element: <Viewtrip />,
+    path: '/auth/signup',
+    element: <Signup />,
   },
-  {
-    path: '/my-trip', // Corrected the typo here
-    element: <Mytrip />,
+], {
+  future: {
+    v7_startTransition: true,
+    v7_relativeSplatPath: true,
+    v7_fetcherPersist: true,
+    v7_normalizeFormMethod: true,
+    v7_partialHydration: true,
+    v7_skipActionErrorRevalidation: true,
   },
-]);
+});
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_AUTH_CLIENT_ID}>
-      <Header />
-      <Toaster />
       <RouterProvider router={router} />
-      <Footer/>
     </GoogleOAuthProvider>
   </StrictMode>,
 );
